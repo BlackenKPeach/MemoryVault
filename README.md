@@ -160,6 +160,16 @@ Windows 下也可直接双击根目录的 `一键打包.cmd`。构建产物输�
 
 ---
 
-## 开源协议
+## 安全与隐私
 
-本项目基于 [MIT License](LICENSE) 开源。
+- 本软件无内置遥测、统计上报或广告组件；所有记忆默认以明文 Markdown/JSON 保存在本机，API Key 通过 Windows DPAPI 加密存储，不随迁移包导出、不进入安装包。
+- 当你主动开启整理模型或 Embedding API 时，相关记忆文本会发送至你自行配置的接口服务商，第三方服务商的数据隐私与合规义务由用户与对应服务商负责。
+- 完整安全边界与私密漏洞上报方式见 [SECURITY.md](SECURITY.md)。
+
+---
+
+## 开源协议与品牌声明
+
+- 本项目基于 [MIT License](LICENSE) 开源（`Copyright (c) 2026 BlackenKPeach`），允许依协议条款自由使用、修改、分发与商用（须保留原始版权与许可声明）。
+- 第三方开源组件许可清单见 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)。
+- **商标与品牌声明**：MIT 协议仅授权代码，不包含官方品牌标识。「MemoryVault」名称、专属应用图标（`desktop/icon.png`、`build/icon.ico`）及官方标识仅归原作者用于官方发行版；二次分发或商业衍生版本不得冒用官方名义或暗示获得原作者背书。

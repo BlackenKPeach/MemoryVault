@@ -21,6 +21,8 @@ files:
   - scripts/autostart.ps1
   - package.json
   - README.md
+  - LICENSE
+  - THIRD_PARTY_NOTICES.txt
 extraResources:
   - from: build/installed.json
     to: app/installed.json

@@ -31,5 +31,14 @@
   },
   "main": "desktop/main.mjs",
   "description": "本地优先的个人与项目记忆管理工具",
-  "author": "Memory Vault"
+  "author": "BlackenKPeach",
+  "license": "MIT",
+  "homepage": "https://github.com/BlackenKPeach/MemoryVault#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BlackenKPeach/MemoryVault.git"
+  },
+  "bugs": {
+    "url": "https://github.com/BlackenKPeach/MemoryVault/issues"
+  }
 }

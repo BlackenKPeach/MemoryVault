@@ -1,4 +1,5 @@
 import {app,BrowserWindow,Menu,ipcMain,nativeTheme,shell,dialog,Tray,nativeImage} from 'electron';
+import {readFileSync} from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -6,6 +7,7 @@ import {spawn} from 'node:child_process';
 import {defaultRuntime,connectorNode} from '../src/paths.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const pkg=JSON.parse(readFileSync(path.join(root,'package.json'),'utf8'));
 const runtimeIndex=process.argv.indexOf('--runtime');
 const runtime=path.resolve(runtimeIndex>=0?process.argv[runtimeIndex+1]:defaultRuntime);
 app.setName('记忆库');
@@ -56,7 +58,11 @@ const showMenu=name=>{
   file:[{label:'树状记忆',click:()=>action('tree')},{label:'待确认记忆',click:()=>action('pending')},{label:'记忆迁移…',click:()=>action('migration')},{type:'separator'},{label:'打开记忆文件夹',click:()=>shell.openPath(service.vault)},{label:'设置…',click:()=>action('settings')},{type:'separator'},{label:'关闭窗口',accelerator:'Alt+F4',click:()=>window.close()}],
   edit:[{role:'undo',label:'撤销'},{role:'redo',label:'重做'},{type:'separator'},{role:'cut',label:'剪切'},{role:'copy',label:'复制'},{role:'paste',label:'粘贴'},{role:'selectAll',label:'全选'}],
   view:[{label:'展开 / 收起侧栏',click:()=>action('toggle-sidebar')},{label:'搜索记忆',click:()=>action('search')},{type:'separator'},{role:'reload',label:'重新加载'},{role:'resetZoom',label:'实际大小'},{role:'zoomIn',label:'放大'},{role:'zoomOut',label:'缩小'},{type:'separator'},{role:'togglefullscreen',label:'全屏'}],
-  help:[...(app.isPackaged?[{label:'配置 Codex / DSH 接入…',click:installConnectors},{type:'separator'}]:[]),{label:'使用说明',click:()=>action('help')},{label:'关于记忆库',click:()=>dialog.showMessageBox(window,{type:'info',title:'关于记忆库',message:'记忆库',detail:'本地记忆 · 全局与项目共享\n关闭窗口后，后台服务继续运行。',buttons:['知道了']})}]
+  help:[...(app.isPackaged?[{label:'配置 Codex / DSH 接入…',click:installConnectors},{type:'separator'}]:[]),{label:'使用说明',click:()=>action('help')},{label:'关于记忆库',click:async()=>{
+   const repoUrl='https://github.com/BlackenKPeach/MemoryVault';
+   const {response}=await dialog.showMessageBox(window,{type:'info',title:'关于记忆库',message:'MemoryVault · 记忆库',detail:[`版本：v${pkg.version}`,'本地优先的个人与项目记忆管理系统 · 关闭窗口后后台服务继续运行。','','Copyright (c) 2026 BlackenKPeach',`开源协议：${pkg.license||'MIT'} License（第三方许可见安装目录 THIRD_PARTY_NOTICES.txt）`,`项目主页：${repoUrl}`].join('\n'),buttons:['知道了','打开项目主页'],defaultId:0,cancelId:0});
+   if(response===1)await shell.openExternal(repoUrl);
+  }}]
  };
  if(templates[name])Menu.buildFromTemplate(templates[name]).popup({window});
 };

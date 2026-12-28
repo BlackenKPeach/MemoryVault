@@ -12,9 +12,14 @@ test('package privacy check rejects private data and unexpected dependencies',as
  const write=async(name,data='')=>{const file=path.join(app,name);await fs.mkdir(path.dirname(file),{recursive:true});await fs.writeFile(file,data);return file;};
  await write('package.json',JSON.stringify({dependencies:{fflate:'1',yaml:'1'}}));
  await write('installed.json',JSON.stringify({format:'memory-vault-installed'}));
- for(const file of ['desktop/main.mjs','desktop/preload.cjs','src/server.mjs','web/index.html','node_modules/fflate/package.json','node_modules/yaml/package.json'])await write(file);
+ for(const file of ['desktop/main.mjs','desktop/preload.cjs','src/server.mjs','web/index.html','LICENSE','THIRD_PARTY_NOTICES.txt','node_modules/fflate/package.json','node_modules/yaml/package.json'])await write(file);
  for(const file of ['node.exe','NODE-LICENSE.txt'])await fs.writeFile(path.join(root,'resources',file),'runtime');
  assert.equal((await verifyPackage(root)).userDataIncluded,false);
+ for(const name of ['LICENSE','THIRD_PARTY_NOTICES.txt']){
+  const file=path.join(app,name);await fs.rm(file);
+  await assert.rejects(verifyPackage(root),/制品缺少必需文件/);
+  await write(name);
+ }
  for(const name of ['.runtime/token','Memories/private.md','src/settings.json','src/.env','node_modules/playwright/package.json','personal-export.zip']){
   const file=await write(name,'DO_NOT_SHIP');await assert.rejects(verifyPackage(root),/用户数据|非白名单/);await fs.rm(file);
   // Test fixture folders only; no production data path is ever used.

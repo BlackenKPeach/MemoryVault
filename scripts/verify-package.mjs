@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 const dependencies=new Set(['fflate','yaml']);
 const scripts=new Set(['start.mjs','install-connectors.mjs','protect-secret.ps1','autostart.ps1']);
-const roots=new Set(['package.json','installed.json','README.md']);
+const roots=new Set(['package.json','installed.json','README.md','LICENSE','THIRD_PARTY_NOTICES.txt']);
 const resourceFiles=new Set(['node.exe','NODE-LICENSE.txt','default_app.asar','elevate.exe']);
 const runtimeFiles=new Set(['MemoryVault.exe','chrome_100_percent.pak','chrome_200_percent.pak','d3dcompiler_47.dll','dxcompiler.dll','electron_wer.dll','ffmpeg.dll','icudtl.dat','LICENSE.electron.txt','LICENSES.chromium.html','resources.pak','snapshot_blob.bin','v8_context_snapshot.bin','version','vk_swiftshader_icd.json','vk_swiftshader.dll','vulkan-1.dll']);
 export async function verifyPackage(appOutDir){
@@ -39,7 +39,7 @@ export async function verifyPackage(appOutDir){
  assert.equal(pkg.devDependencies,undefined,'制品不可携带开发依赖配置');
  assert.deepEqual(Object.keys(pkg.dependencies).sort(),[...dependencies].sort());
  assert.equal(JSON.parse(await fs.readFile(path.join(app,'installed.json'),'utf8')).format,'memory-vault-installed');
- for(const file of ['desktop/main.mjs','desktop/preload.cjs','src/server.mjs','web/index.html'])assert.ok(files.includes(file),'制品缺少必需文件：'+file);
+ for(const file of ['desktop/main.mjs','desktop/preload.cjs','src/server.mjs','web/index.html','LICENSE','THIRD_PARTY_NOTICES.txt'])assert.ok(files.includes(file),'制品缺少必需文件：'+file);
  return{status:'passed',version:pkg.version,userDataIncluded:false,shippedDependencies:[...dependencies],files:files.sort()};
 }
 

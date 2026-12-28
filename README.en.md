@@ -147,6 +147,16 @@ npm run test:installer
 
 ---
 
-## License
+## Security & Privacy
 
-Released under the [MIT License](LICENSE).
+- MemoryVault contains no built-in telemetry or analytics. Memories are stored locally as plain Markdown/JSON, and API keys are encrypted with Windows DPAPI (never included in migration archives or installers).
+- When you explicitly enable a Processing or Embedding API, relevant text and memories are sent to your configured provider; privacy and compliance for that third-party service remain between you and the provider.
+- See [SECURITY.md](SECURITY.md) for the full security boundary and private vulnerability reporting instructions.
+
+---
+
+## License & Trademark Notice
+
+- Released under the [MIT License](LICENSE) (`Copyright (c) 2026 BlackenKPeach`). You may freely use, modify, distribute, and commercialize the code under the license terms provided the copyright and permission notices are preserved.
+- Third-party dependency notices are listed in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+- **Trademark Notice**: The MIT License covers the source code only, not official branding. The "MemoryVault" name, custom application icons (`desktop/icon.png`, `build/icon.ico`), and official identifiers belong to the author for official releases. Forks or commercial derivatives must not impersonate the official project or imply endorsement by the author.
