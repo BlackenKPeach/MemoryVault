@@ -1,6 +1,43 @@
 # MemoryVault · 本地优先的跨 AI 记忆库
 
+<p align="left">
+  <a href="https://github.com/BlackenKPeach/MemoryVault/releases"><img src="https://img.shields.io/badge/version-v0.1.9-5c5470?style=flat-square" alt="Version v0.1.9"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4f7a5a?style=flat-square" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20x64-3a6ea5?style=flat-square" alt="Windows x64">
+  <img src="https://img.shields.io/badge/node-%3E%3D22.12-339933?style=flat-square" alt="Node >= 22.12">
+  <img src="https://img.shields.io/badge/protocol-MCP%20Ready-6f58c9?style=flat-square" alt="MCP Ready">
+</p>
+
 **MemoryVault** 是一个运行在本机的个人与项目记忆管理系统，帮助你把分散在各个 AI 客户端里的偏好、约定和项目背景统一存成**可读的 Markdown + JSON**（兼容 Obsidian），并通过 **目录常驻 + 正文按需** 的方式共享给 Antigravity、Codex、Claude Code、DeepSeek Harness（DSH）以及任意 MCP 客户端。
+
+---
+
+## 工作原理（目录常驻 + 正文按需）
+
+```mermaid
+flowchart LR
+  V["本地 Markdown 记忆库\n全局记忆 / 项目记忆 / 待确认"] --> C["轻量目录生成器\nsrc/catalog.mjs"]
+  C -->|"标记块自动同步"| R["客户端规则文件\nGEMINI.md / AGENTS.md / CLAUDE.md"]
+  C -->|"握手与按需工具"| M["MCP 服务\ninitialize / memory_catalog"]
+  R --> A["AI 客户端\nAntigravity / Codex / Claude / DSH"]
+  M --> A
+  A -->|"涉及主题时按需拉正文"| G["memory_get / memory_search"]
+  A -->|"捕获对话 / 确认保存"| Q["原文落盘 + 后台 AI 整理复核"]
+  Q --> V
+```
+
+---
+
+## 界面预览
+
+### 树状记忆与 Markdown 阅读
+![树状记忆与 Markdown 阅读界面](docs/screenshots/tree.png)
+
+### 多客户端运行状态与持久化调用诊断
+![多客户端运行状态与持久化调用诊断弹窗](docs/screenshots/diagnostics.png)
+
+### 模型与服务配置（DPAPI 加密保存密钥）
+![设置页面](docs/screenshots/settings.png)
 
 ---
 
@@ -28,7 +65,7 @@
 
 ### 方式一：Windows 安装版（推荐）
 
-前往本仓库的 **Releases** 页面下载最新的 `MemoryVault-Setup-x.x.x-x64.exe`（可同时核对同名的 `.sha256` 校验文件），双击按向导安装即可。
+前往本仓库的 **[Releases](https://github.com/BlackenKPeach/MemoryVault/releases)** 页面下载最新的 `MemoryVault-Setup-x.x.x-x64.exe`（可同时核对同名的 `.sha256` 校验文件），双击按向导安装即可。
 
 - 安装包内置 Electron 与 Node.js，无需另行安装开发环境或执行 `npm`。
 - **记忆默认保存位置**：`%USERPROFILE%/MemoryVault/Memories`
