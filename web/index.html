@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>记忆库 · 管理界面</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header class="desktop-titlebar" id="desktop-titlebar" hidden>
+  <span class="titlebar-brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg></span>
+  <nav class="titlebar-menu" aria-label="应用菜单">
+    <button type="button" data-native-menu="file">文件</button>
+    <button type="button" data-native-menu="edit">编辑</button>
+    <button type="button" data-native-menu="view">视图</button>
+    <button type="button" data-native-menu="help">帮助</button>
+  </nav>
+  <span class="titlebar-drag-space" aria-hidden="true"></span>
+</header>
+<div class="app" id="app">
+  <aside class="workspace-sidebar" id="sidebar" aria-label="记忆库侧栏">
+    <header class="sidebar-brand">
+      <a class="wordmark" href="/" aria-label="记忆库首页"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9M8 5.3l8 4.5"/></svg></span><span>记忆库<span class="brand-caption">Memory Vault</span></span></a>
+      <button type="button" class="icon-button sidebar-toggle" data-action="toggle-sidebar" aria-label="收起侧栏" aria-expanded="true" aria-controls="sidebar"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
+    </header>
+    <div class="sidebar-search">
+      <label class="search" for="search-input">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+        <input id="search-input" type="search" autocomplete="off" placeholder="搜索记忆" aria-label="搜索记忆">
+        <kbd>Ctrl K</kbd>
+      </label>
+      <button type="button" class="button quiet search-clear" id="search-clear" data-action="search-clear" hidden>清除搜索</button>
+    </div>
+    <nav class="side-nav" id="nav" aria-label="主导航">
+      <button type="button" class="nav-item" data-tab="tree" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8Z"/><path d="M3 10h18"/></svg><span>树状记忆</span></button>
+      <button type="button" class="nav-item" data-tab="pending" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4-2 11v5h20v-5L20 4H4Z"/><path d="M2 15h6l2 3h4l2-3h6M9 9h6"/></svg><span>待确认记忆</span><span class="count" id="nav-pending-count"></span></button>
+      <button type="button" class="nav-item" data-tab="migration" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h15m-4-4 4 4-4 4M20 17H5m4-4-4 4 4 4"/></svg><span>记忆迁移</span></button>
+    </nav>
+    <section class="sidebar-library" aria-label="记忆目录">
+      <div class="tree-heading"><span>记忆文件夹</span><span class="library-label">本地</span></div>
+      <div id="sidebar-tree"><p class="tree-hint">正在读取目录…</p></div>
+    </section>
+    <div class="sidebar-bottom">
+      <button type="button" class="nav-item" data-tab="settings" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 3-1 3-3 1-2 4 2 2v3l4 3 3-1 3 1 4-3v-3l2-2-2-4-3-1-1-3H9Z"/><circle cx="12" cy="11.5" r="3"/></svg><span>设置</span></button>
+      <div class="service-row"><button type="button" class="service-button" data-action="open-diagnostics" aria-label="运行状态与诊断"><span class="status-dot" aria-hidden="true"></span><span id="status-chip">正在连接…</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button type="button" class="icon-button quit-button" data-action="quit" aria-label="退出服务" title="退出服务"><svg viewBox="0 0 24 24"><path d="M12 3v8M7 5a9 9 0 1 0 10 0"/></svg></button></div>
+      <span id="footer-vault" class="vault-path"></span>
+    </div>
+  </aside>
+  <button type="button" class="sidebar-scrim" data-action="toggle-sidebar" aria-label="关闭侧栏" tabindex="-1" hidden></button>
+  <div class="content">
+    <header class="commandbar">
+      <button type="button" class="icon-button sidebar-open" data-action="toggle-sidebar" aria-label="展开侧栏" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
+      <div class="workspace-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8Z"/></svg><span id="workspace-title">树状记忆</span><span id="workspace-detail"></span></div>
+      <div class="toolbar-actions"><button type="button" class="icon-button" id="refresh-button" data-action="reload" aria-label="刷新状态" title="刷新状态"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></svg></button></div>
+    </header>
+    <main id="main" class="main"></main>
+    <div class="workspace-footer"><span>记忆与你的工作一起延续</span><span>本地文件 · 随时迁移</span></div>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+
+<div class="modal-backdrop" id="modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-head">
+      <h2 id="modal-title"></h2>
+      <button type="button" class="button quiet" data-modal-action="close">关闭</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-actions" id="modal-actions"></div>
+  </div>
+</div>
+</body>
+</html>

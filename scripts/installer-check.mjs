@@ -1,0 +1,85 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import {spawn} from 'node:child_process';
+import assert from 'node:assert/strict';
+import {_electron} from 'playwright';
+import YAML from 'yaml';
+import {appRoot} from '../src/paths.mjs';
+
+const version=JSON.parse(await fs.readFile(path.join(appRoot,'package.json'),'utf8')).version;
+const installer=path.join(appRoot,'dist',`MemoryVault-Setup-${version}-x64.exe`);
+const work=await fs.mkdtemp(path.join(os.tmpdir(),'mv-install-'));
+const target=path.join(work,'软件安装目录'),runtime=path.join(work,'runtime'),vault=path.join(work,'Memories');
+const run=(exe,args)=>new Promise((resolve,reject)=>{const p=spawn(exe,args,{windowsHide:true,stdio:'ignore'});p.on('error',reject);p.on('exit',code=>code===0?resolve():reject(Error('安装/卸载失败：'+code)));});
+const until=async test=>{for(let n=0;n<100;n++){if(await test())return;await new Promise(r=>setTimeout(r,150));}throw Error('等待安装/卸载超时');};
+const connectorHome=path.join(work,'client-home');
+let desktop;
+try{
+ await run(installer,['/S','/D='+target]);
+ const executable=path.join(target,'MemoryVault.exe');await fs.access(executable);
+ await fs.access(path.join(target,'resources/node.exe'));
+ // Install in a path containing Chinese; do not rely on Node in PATH.
+ desktop=await _electron.launch({executablePath:executable,args:['--runtime',runtime],env:{...process.env,MEMORY_VAULT_DATA:vault,MEMORY_CONNECTOR_HOME:connectorHome,PATH:process.env.SystemRoot+'\\System32'},timeout:30000});
+ const page=await desktop.firstWindow({timeout:20000});await page.locator('#desktop-titlebar').waitFor();
+ const state=JSON.parse(await fs.readFile(path.join(runtime,'service.json'),'utf8'));
+ const token=(await fs.readFile(path.join(runtime,'token'),'utf8')).trim();
+ const api=async(route,data)=>{const res=await fetch(state.url+'/api/'+route,{method:data?'POST':'GET',headers:{authorization:'Bearer '+token,'content-type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});assert.ok(res.ok);return res.json();};
+ assert.deepEqual(await api('search?q='),[],'全新安装不能预装个人记忆');
+ const initialSettings=await api('settings');assert.equal(initialSettings.processing.provider,'off');assert.equal(initialSettings.embedding.provider,'off');assert.deepEqual(initialSettings.bindings,[]);assert.equal(initialSettings.processing.hasKey,false);assert.equal(initialSettings.embedding.hasKey,false);
+ await desktop.evaluate(({dialog})=>{
+  dialog.showMessageBox=async options=>{globalThis.connectorDetail=options.detail;return {response:0};};
+ });
+ await page.locator('[data-tab="settings"]').click();
+ await page.locator('[data-action="configure-connectors"]').click();
+ await until(()=>desktop.evaluate(()=>Boolean(globalThis.connectorDetail)));
+ assert.match(await desktop.evaluate(()=>globalThis.connectorDetail),/未找到 DSH/);
+ const profile=path.join(connectorHome,'.dsh/profiles/desktop');
+ await fs.mkdir(profile,{recursive:true});
+ await fs.writeFile(path.join(profile,'cordis.patch.yml'),'# DSH profile\n[]\n');
+ const webProfile=path.join(connectorHome,'.dsh/profiles/web/cordis.patch.yml');await fs.mkdir(path.dirname(webProfile),{recursive:true});
+ await fs.writeFile(webProfile,'[]\n# Memory Vault: automatic capture and context\n- insert:\n    - id: memory-vault-local\n      name: D:/old/connectors/dsh-plugin.mjs\n');
+ await desktop.evaluate(()=>{globalThis.connectorDetail='';});
+ await page.locator('[data-action="configure-connectors"]').click();
+ await until(()=>desktop.evaluate(()=>Boolean(globalThis.connectorDetail)));
+ assert.match(await desktop.evaluate(()=>globalThis.connectorDetail),/DSH 请重启客户端/);
+ assert.match(await fs.readFile(path.join(profile,'cordis.patch.yml'),'utf8'),/dsh-plugin\.mjs/);
+ for(const file of [path.join(profile,'cordis.patch.yml'),webProfile]){const doc=YAML.parseDocument(await fs.readFile(file,'utf8'));assert.equal(doc.errors.length,0);assert.equal(doc.toJS().flatMap(row=>row.insert||[]).filter(row=>row.id==='memory-vault-local').length,1);}
+ await desktop.evaluate(({dialog})=>{dialog.showErrorBox=(title,detail)=>{globalThis.connectorError={title,detail};};});
+ await fs.writeFile(webProfile,'- config: [broken\n');
+ await page.locator('[data-action="configure-connectors"]').click();
+ await until(()=>desktop.evaluate(()=>Boolean(globalThis.connectorError)));
+ assert.match((await desktop.evaluate(()=>globalThis.connectorError)).detail,/DSH 配置解析失败.*web/);
+ await fs.writeFile(webProfile,'[]\n');await desktop.evaluate(()=>{globalThis.connectorDetail='';});
+ await page.locator('[data-action="configure-connectors"]').click();await until(()=>desktop.evaluate(()=>Boolean(globalThis.connectorDetail)));
+ assert.match(await fs.readFile(path.join(connectorHome,'.codex/hooks.json'),'utf8'),/codex-hook\.mjs/);
+ const hook=spawn(path.join(target,'resources/node.exe'),[path.join(target,'resources/app/connectors/codex-hook.mjs')],{env:{...process.env,MEMORY_VAULT_RUNTIME:runtime,PATH:process.env.SystemRoot+'\\System32'},windowsHide:true,stdio:['pipe','pipe','pipe']});
+ let hookOutput='';hook.stdout.on('data',data=>hookOutput+=data);
+ const hookDone=new Promise((resolve,reject)=>{hook.on('error',reject);hook.on('exit',code=>code===0?resolve():reject(Error('内置接入器失败')));});
+ hook.stdin.end(JSON.stringify({hook_event_name:'UserPromptSubmit',session_id:'installed-contract',turn_id:'1',cwd:work,prompt:'请记住：安装版本内置接入器可以独立运行。'}));await hookDone;
+ assert.match(hookOutput,/原文已可靠保存/);
+ const created=await api('memories',{folder:'全局记忆',title:'安装验收',body:'安装后可独立运行并保存记忆。'});assert.ok(created.id);
+ const queued=await api('ingest',{client:'manual',event_id:'installed-queued',role:'user',text:'已经调整工程部署，请结合已有约定更新。'});assert.ok(queued.job_id);assert.equal(queued.memory_id,undefined);
+ const job=await api('job?id='+queued.job_id);assert.equal(job.status,'pending');
+ await desktop.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close());
+ assert.equal(await desktop.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].isVisible()),false);
+ assert.equal((await fetch(state.url+'/health')).ok,true);
+ await run(executable,['--runtime',runtime]);
+ await until(()=>desktop.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].isVisible()));
+ await page.screenshot({path:path.join(appRoot,'test-output/installed-desktop.png')});
+ await desktop.evaluate(({app})=>app.quit());await desktop.waitForEvent('close');desktop=null;
+ await fs.access(path.join(vault,'vault.json'));
+ assert.equal(await fs.access(path.join(vault,'.memory/writer.lock')).then(()=>true,()=>false),false);
+ // Relaunch and verify persisted data, then exit through the authenticated quit API.
+ desktop=await _electron.launch({executablePath:executable,args:['--runtime',runtime,'--background'],env:{...process.env,MEMORY_VAULT_DATA:vault},timeout:30000});
+ await desktop.firstWindow();
+ const next=JSON.parse(await fs.readFile(path.join(runtime,'service.json'),'utf8'));
+ const res=await fetch(next.url+'/api/memory?id='+created.id,{headers:{authorization:'Bearer '+token}});assert.equal((await res.json()).body,created.body);
+ const closeEvent=desktop.waitForEvent('close');await fetch(next.url+'/api/quit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'});await closeEvent;desktop=null;
+ await run(path.join(target,'Uninstall MemoryVault.exe'),['/S']);
+ await until(()=>fs.access(executable).then(()=>false,()=>true));
+ await fs.access(path.join(vault,'vault.json'));
+ const result={status:'passed',checks:['真实 NSIS 静默安装','中文安装路径','无 Node PATH 启动','全新安装零预装记忆且无 API 密钥或项目绑定','设置页写入隔离的客户端配置并提示 DSH 状态','内置 Node 接入器真实保存','自然语言原文入队，由 AI 决策维护','保存记忆','关闭窗口后后台运行','重复启动恢复窗口','退出释放写锁','重启持久化','API 退出','真实卸载','卸载保留记忆'],work};
+ await fs.writeFile(path.join(appRoot,'test-output/installer-result.json'),JSON.stringify(result,null,2));
+ console.log(JSON.stringify(result));
+}finally{await desktop?.close();}

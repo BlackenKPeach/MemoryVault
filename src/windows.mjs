@@ -1,0 +1,4 @@
+import {spawn} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {assert} from './util.mjs';
+export async function setAutostart(enabled){assert(process.platform==='win32','此功能目前支持 Windows');if(process.versions.electron){const {app}=await import('electron');app.setLoginItemSettings({openAtLogin:enabled,name:'MemoryVault',path:process.execPath,args:['--background']});return{enabled};}const script=fileURLToPath(new URL('../scripts/autostart.ps1',import.meta.url));await new Promise((resolve,reject)=>{const child=spawn('powershell.exe',['-NoProfile','-NonInteractive','-WindowStyle','Hidden','-File',script,'-Mode',enabled?'on':'off'],{stdio:'ignore',windowsHide:true});child.on('error',reject);child.on('exit',code=>code===0?resolve():reject(new Error('无法更新当前用户的启动项')));});return{enabled};}

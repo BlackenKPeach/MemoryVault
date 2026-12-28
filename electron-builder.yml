@@ -1,0 +1,47 @@
+appId: local.memoryvault.desktop
+productName: 记忆库
+executableName: MemoryVault
+asar: false
+afterPack: ./scripts/verify-package.mjs
+directories:
+  output: dist
+files:
+  - desktop/*.mjs
+  - desktop/*.cjs
+  - src/*.mjs
+  - web/index.html
+  - web/app.js
+  - web/style.css
+  - connectors/*.mjs
+  - scripts/start.mjs
+  - scripts/install-connectors.mjs
+  - scripts/protect-secret.ps1
+  - scripts/autostart.ps1
+  - package.json
+  - README.md
+extraResources:
+  - from: build/installed.json
+    to: app/installed.json
+  - from: build/runtime/node.exe
+    to: node.exe
+  - from: build/runtime/NODE-LICENSE.txt
+    to: NODE-LICENSE.txt
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  signAndEditExecutable: false
+nsis:
+  include: build/installer.nsh
+  artifactName: MemoryVault-Setup-${version}-${arch}.${ext}
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 记忆库
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+  installerLanguages: [zh_CN, en_US]
+  language: '2052'
