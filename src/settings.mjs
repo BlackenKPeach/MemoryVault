@@ -7,7 +7,7 @@ import {readJson,writeJson,assert} from './util.mjs';
 const protectScript=fileURLToPath(new URL('../scripts/protect-secret.ps1',import.meta.url));
 const off=()=>({provider:'off',url:'',model:'',keyProtected:''});
 const defaults=()=>({version:1,vault:defaultVault,paused:false,autostart:false,bindings:[],processing:off(),embedding:off()});
-export function crypt(operation,value){if(!value)return'';assert(process.platform==='win32','当前平台未配置系统密钥存储');const r=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-File',protectScript],{input:JSON.stringify({operation,value}),encoding:'utf8',windowsHide:true,timeout:15000});assert(r.status===0,'无法访问当前 Windows 用户的密钥存储',500);return r.stdout.trim();}
+export function crypt(operation,value){if(!value)return'';assert(process.platform==='win32','当前平台未配置系统密钥存储');const r=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',protectScript],{env:{...process.env,MV_SECRET_OP:operation,MV_SECRET_VAL:String(value)},stdio:['ignore','pipe','pipe'],encoding:'utf8',windowsHide:true,timeout:30000});assert(r.status===0,'无法访问当前 Windows 用户的密钥存储',500);return r.stdout.trim();}
 export class Settings{
  constructor(directory){this.file=path.join(directory,'settings.json');}
  async open(){const stored=await readJson(this.file,defaults());const fallback=defaults();this.value={...fallback,...stored,processing:{...fallback.processing,...stored.processing},embedding:{...fallback.embedding,...stored.embedding},bindings:Array.isArray(stored.bindings)?stored.bindings:[]};return this;}

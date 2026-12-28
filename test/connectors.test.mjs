@@ -135,7 +135,7 @@ test('installer handles empty, flow and legacy broken DSH lists without duplicat
   await fs.writeFile(file,before);
   await child('scripts/install-connectors.mjs','',{MEMORY_CONNECTOR_HOME:home,MEMORY_VAULT_RUNTIME:path.join(home,'runtime')});
   const after=await fs.readFile(file,'utf8');const doc=YAML.parseDocument(after,{customTags:[{tag:'tag:yaml.org,2002:js',resolve:s=>s}]});assert.equal(doc.errors.length,0);assert.ok(YAML.isSeq(doc.contents));
-  const plugins=doc.contents.items.flatMap(row=>row.get?.('insert',true)?.items||[]).filter(row=>row.get?.('id')==='memory-vault-local');assert.equal(plugins.length,1);assert.match(plugins[0].get('name'),/MemoryVault-Source\/connectors\/dsh-plugin.mjs$/);
+  const plugins=doc.contents.items.flatMap(row=>row.get?.('insert',true)?.items||[]).filter(row=>row.get?.('id')==='memory-vault-local');assert.equal(plugins.length,1);assert.equal(plugins[0].get('name'),path.join(appRoot,'connectors/dsh-plugin.mjs').replaceAll('\\','/'));
   if(before.includes('unrelated'))assert.equal(doc.contents.items[0].get('id'),'unrelated');
   if(before.includes('!<')){assert.equal(doc.contents.items[0].get('config',true).tag,'tag:yaml.org,2002:js');assert.equal(doc.contents.items[0].get('config'),'return true');}
   await child('scripts/install-connectors.mjs','',{MEMORY_CONNECTOR_HOME:home,MEMORY_VAULT_RUNTIME:path.join(home,'runtime')});assert.equal(await fs.readFile(file,'utf8'),after);
