@@ -28,7 +28,7 @@ export async function verifyPackage(appOutDir){
    const parts=name.split('/');let allowed=false;
    if(parts[0]==='node_modules')allowed=parts.length===1||dependencies.has(parts[1]);
    else if(entry.isDirectory())allowed=parts.length===1&&['src','desktop','web','connectors','scripts'].includes(name);
-   else allowed=roots.has(name)||/^(src|desktop|connectors)\/[a-z0-9-]+\.(mjs|cjs)$/.test(name)||/^web\/(index\.html|app\.js|style\.css)$/.test(name)||(parts[0]==='scripts'&&parts.length===2&&scripts.has(parts[1]));
+   else allowed=roots.has(name)||name==='desktop/icon.png'||/^(src|desktop|connectors)\/[a-z0-9-]+\.(mjs|cjs)$/.test(name)||/^web\/(index\.html|app\.js|style\.css)$/.test(name)||(parts[0]==='scripts'&&parts.length===2&&scripts.has(parts[1]));
    assert.ok(allowed,'制品包含非白名单文件：'+name);
    if(entry.isDirectory())await walk(path.join(directory,entry.name),name);else files.push(name);
   }

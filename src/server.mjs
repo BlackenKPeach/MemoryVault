@@ -11,7 +11,7 @@ import {Migration} from './migration.mjs';
 import {setAutostart} from './windows.mjs';
 import {assert,now,writeJson,readJson,exists,inside,parseMemory} from './util.mjs';
 
-import {appRoot,defaultRuntime} from './paths.mjs';
+import {appRoot,defaultRuntime,connectorNode} from './paths.mjs';
 export {appRoot};
 export async function createApplication({runtime=defaultRuntime,port=43127,settingsOverride,onQuit}={}){
  await fs.mkdir(runtime,{recursive:true});
@@ -78,6 +78,8 @@ export async function createApplication({runtime=defaultRuntime,port=43127,setti
      else if(route==='/api/context/provided'&&method==='POST'){await v.recordProvided(body.usage_id);result={ok:true};}
      else if(route==='/api/jobs/retry'&&method==='POST'){for(const j of v.state.jobs)if(j.status==='failed'){j.status='pending';j.attempts=0;delete j.retry_at;}await processor.persistState();processor.tick().catch(()=>{});result={ok:true};}
      else if(route==='/api/reindex'&&method==='POST'){await v.refresh();await v.summaries();await syncCatalogTargets();await processor.clearVectors();result={memories:v.memories.length,errors:v.errors};}
+     else if(route==='/api/mcp-config'&&method==='GET'){const serverConfig={command:connectorNode,args:[path.join(appRoot,'connectors','mcp.mjs')],env:{MEMORY_VAULT_RUNTIME:runtime.replaceAll('\\','/')}};result={mcpServers:{memory_vault:serverConfig},json:JSON.stringify({mcpServers:{memory_vault:serverConfig}},null,2)};}
+     else if(route==='/api/compact'&&method==='POST'){result=await v.compact({clearCandidates:!!body.clearCandidates});await processor.clearVectors();await syncCatalogTargets();}
      else if(route==='/api/export'&&method==='POST'){const output=await migration.export(body);res.writeHead(200,{'content-type':'application/zip','content-disposition':'attachment; filename="MyMemory.memory.zip"'});res.end(output.buffer);return;}
      else if(route==='/api/import/preview'&&method==='POST')result=await migration.preview(Buffer.from(body.data||'','base64'));
      else if(route==='/api/import/apply'&&method==='POST')result=await migration.apply(body.id,body.policy);

@@ -174,6 +174,17 @@ test('the launcher hosts the full HTTP surface end to end', async t => {
   const reindexed = await api('reindex', {method: 'POST', body: {}});
   assert.ok(reindexed.data.memories >= 8);
 
+  const mcpCfg = await api('mcp-config');
+  assert.equal(mcpCfg.status, 200);
+  assert.ok(mcpCfg.data.mcpServers.memory_vault.command);
+  assert.match(mcpCfg.data.mcpServers.memory_vault.args[0], /connectors[\\/]mcp\.mjs$/);
+  assert.deepEqual(JSON.parse(mcpCfg.data.json).mcpServers.memory_vault, mcpCfg.data.mcpServers.memory_vault);
+
+  const compacted = await api('compact', {method: 'POST', body: {clearCandidates: false}});
+  assert.equal(compacted.status, 200);
+  assert.ok(compacted.data.activeMemories >= 7);
+  assert.equal(compacted.data.clearedUsage >= 1, true);
+
   const settings = await api('settings');
   assert.equal(settings.data.processing.hasKey, false);
   assert.equal(settings.data.embedding.provider, 'off');

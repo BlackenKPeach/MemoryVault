@@ -33,9 +33,13 @@ async function installConnectors(){
  });
 }
 function createTray(){
- const pixels=Buffer.alloc(32*32*4);
- for(let y=0;y<32;y++)for(let x=0;x<32;x++){const i=(y*32+x)*4;const mark=x>8&&x<23&&y>7&&y<25&&(x<12||x>19||y<12);pixels[i]=mark?245:90;pixels[i+1]=mark?245:125;pixels[i+2]=mark?245:65;pixels[i+3]=(x-16)**2+(y-16)**2<230?255:0;}
- tray=new Tray(nativeImage.createFromBitmap(pixels,{width:32,height:32}));tray.setToolTip('记忆库');
+ let trayImage=nativeImage.createFromPath(path.join(root,'desktop/icon.png'));
+ if(trayImage.isEmpty()){
+  const pixels=Buffer.alloc(32*32*4);
+  for(let y=0;y<32;y++)for(let x=0;x<32;x++){const i=(y*32+x)*4;const mark=x>8&&x<23&&y>7&&y<25&&(x<12||x>19||y<12);pixels[i]=mark?245:90;pixels[i+1]=mark?245:125;pixels[i+2]=mark?245:65;pixels[i+3]=(x-16)**2+(y-16)**2<230?255:0;}
+  trayImage=nativeImage.createFromBitmap(pixels,{width:32,height:32});
+ }else trayImage=trayImage.resize({width:32,height:32});
+ tray=new Tray(trayImage);tray.setToolTip('记忆库');
  const update=()=>tray.setContextMenu(Menu.buildFromTemplate([
  {label:'打开记忆库',click:focus},
  {label:application.settings.value.paused?'恢复采集':'暂停采集',click:async()=>{await application.settings.save({paused:!application.settings.value.paused});update();}},
@@ -71,7 +75,7 @@ else{
  const token=(await fs.readFile(path.join(runtime,'token'),'utf8')).trim();
  if(!/^[0-9a-f]{64}$/.test(token))throw new Error('本机访问凭据无效');
  const palette=colors();
- window=new BrowserWindow({width:1320,height:900,minWidth:760,minHeight:540,show:false,title:'记忆库',backgroundColor:palette.background,titleBarStyle:'hidden',titleBarOverlay:{color:palette.color,symbolColor:palette.symbolColor,height:34},autoHideMenuBar:true,webPreferences:{additionalArguments:app.isPackaged?['--memory-vault-installed']:[],preload:path.join(root,'desktop/preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,spellcheck:false}});
+ window=new BrowserWindow({width:1320,height:900,minWidth:760,minHeight:540,show:false,title:'记忆库',icon:path.join(root,'desktop/icon.png'),backgroundColor:palette.background,titleBarStyle:'hidden',titleBarOverlay:{color:palette.color,symbolColor:palette.symbolColor,height:34},autoHideMenuBar:true,webPreferences:{additionalArguments:app.isPackaged?['--memory-vault-installed']:[],preload:path.join(root,'desktop/preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,spellcheck:false}});
  Menu.setApplicationMenu(null);
  window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
  window.webContents.on('will-navigate',(event,url)=>{if(new URL(url).origin!==origin)event.preventDefault();});

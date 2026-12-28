@@ -2,12 +2,14 @@ appId: local.memoryvault.desktop
 productName: 记忆库
 executableName: MemoryVault
 asar: false
+publish: null
 afterPack: ./scripts/verify-package.mjs
 directories:
   output: dist
 files:
   - desktop/*.mjs
   - desktop/*.cjs
+  - desktop/icon.png
   - src/*.mjs
   - web/index.html
   - web/app.js
@@ -33,6 +35,8 @@ win:
   signAndEditExecutable: false
 nsis:
   include: build/installer.nsh
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
   artifactName: MemoryVault-Setup-${version}-${arch}.${ext}
   oneClick: false
   perMachine: false

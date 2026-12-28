@@ -321,3 +321,47 @@ test('external edits are picked up by rescanning, not by stale state', async t =
   await vault.summaries();
   assert.match(await readIfExists(path.join(dir, '全局记忆', '.abstract.md')), /外部写入/);
 });
+
+test('compact purges history, orphan sources, forgotten tombstones and expired memories while preserving active memories', async t => {
+  const {vault, dir} = await freshVault(t);
+  const kept = await vault.create({folder: '全局记忆', title: '保留记忆', body: '第一版', source_ids: ['msg_keep']});
+  await vault.revise(kept.id, {body: '第二版'});
+  const expired = await vault.create({folder: '全局记忆', title: '已失效', body: '过期内容', source_ids: ['msg_expired']});
+  await vault.revise(expired.id, {status: 'expired'});
+  const deleted = await vault.create({folder: '全局记忆', title: '已遗忘', body: '遗忘内容', source_ids: ['msg_del']});
+  await vault.forget(deleted.id);
+  const candidate = await vault.create({folder: '待确认', title: '候选', body: '待确认内容', source_ids: ['msg_cand']});
+  const pendingIngest = await vault.ingest({client: 'manual', role: 'user', event_id: 'ev_pending', text: '仍在排队的消息'});
+
+  const sourcesDir = path.join(dir, '.memory/sources');
+  await fs.mkdir(sourcesDir, {recursive: true});
+  await fs.writeFile(path.join(sourcesDir, 'msg_keep.json'), '{"id":"msg_keep"}');
+  await fs.writeFile(path.join(sourcesDir, 'msg_cand.json'), '{"id":"msg_cand"}');
+  await fs.writeFile(path.join(sourcesDir, 'msg_orphan.json'), '{"id":"msg_orphan"}');
+  await vault.recordUsage({client: 'antigravity', action: 'get', matched: [], provided: []});
+
+  const first = await vault.compact({clearCandidates: false});
+  assert.equal(first.activeMemories, 1);
+  assert.equal(first.keptMemories, 2);
+  assert.equal(first.removedExpired, 1);
+  assert.equal(first.removedCandidates, 0);
+  assert.ok(first.removedHistoryFiles >= 2);
+  assert.ok(first.removedOrphanSources >= 1);
+  assert.equal(first.clearedForgotten, 1);
+  assert.equal(vault.get(kept.id).parent_revision, null);
+  assert.equal(await exists(path.join(sourcesDir, 'msg_keep.json')), true);
+  assert.equal(await exists(path.join(sourcesDir, 'msg_cand.json')), true);
+  assert.equal(await exists(path.join(sourcesDir, pendingIngest.source_id + '.json')), true);
+  assert.equal(await exists(path.join(sourcesDir, 'msg_orphan.json')), false);
+  assert.equal((await vault.history(kept.id)).length, 0);
+  assert.equal(vault.state.forgotten.length, 0);
+  assert.equal(vault.state.usage.length, 0);
+  assert.equal(vault.state.jobs.length, 1, '排队中任务应保留');
+
+  const second = await vault.compact({clearCandidates: true});
+  assert.equal(second.removedCandidates, 1);
+  assert.equal(second.keptMemories, 1);
+  assert.equal(await exists(path.join(sourcesDir, 'msg_cand.json')), false);
+  assert.equal(await exists(path.join(dir, candidate.path)), false);
+  assert.equal(vault.get(kept.id).body, '第二版');
+});

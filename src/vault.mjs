@@ -84,6 +84,37 @@ export class Vault {
   async saveState(){await atomic(path.join(this.root,'.memory/state.json'),JSON.stringify(this.state,null,2)+'\n');}
   async recordUsage({client='manual',action='search',session_id='',project_id=null,matched=[],provided=[],recent=[],stage='retrieved'}={}){return this.exclusive(async()=>{const normalized=String(client||'manual').trim().toLowerCase().slice(0,32)||'manual';const usage={id:id('use'),at:now(),client:normalized,action,session_id,project_id,revision:this.state.revision,matched,provided,recent,stage};this.state.usage.push(usage);this.state.usage=this.state.usage.slice(-100);const prev=this.state.connectors[normalized]||{};this.state.connectors[normalized]={...prev,last_seen:usage.at,last_session:session_id||prev.last_session||'',last_action:action,events:prev.events||0,calls:(prev.calls||0)+1};await this.saveState();return usage;});}
   async recordProvided(usageId){return this.exclusive(async()=>{const entry=this.state.usage.find(u=>u.id===usageId);if(entry){entry.stage='provided_to_connector';await this.saveState();}});}
+  async compact({clearCandidates=false}={}){return this.exclusive(async()=>{
+    let removedExpired=0,removedCandidates=0;const kept=[];
+    for(const m of this.memories){
+      if(m.status==='expired'){await fs.rm(await inside(this.root,m.path),{force:true});removedExpired++;continue;}
+      if(clearCandidates&&m.status==='candidate'){await fs.rm(await inside(this.root,m.path),{force:true});removedCandidates++;continue;}
+      kept.push(m);
+    }
+    const pendingJobs=this.state.jobs.filter(j=>['pending','retry'].includes(j.status));
+    const keepSources=new Set();
+    for(const m of kept)for(const sid of m.source_ids||[])keepSources.add(sid);
+    for(const j of pendingJobs)if(j.source_id)keepSources.add(j.source_id);
+    for(const m of kept)if(m.parent_revision!==null){await atomic(await inside(this.root,m.path),encodeMemory({...m,parent_revision:null}));}
+    const historyDir=path.join(this.root,'.memory/history');
+    const histEntries=await fs.readdir(historyDir,{recursive:true,withFileTypes:true}).catch(()=>[]);
+    const removedHistoryFiles=histEntries.filter(e=>e.isFile()).length;
+    await fs.rm(historyDir,{recursive:true,force:true});await fs.mkdir(historyDir,{recursive:true});
+    const sourcesDir=path.join(this.root,'.memory/sources');
+    let removedOrphanSources=0;
+    for(const name of await fs.readdir(sourcesDir).catch(()=>[])){
+      if(!name.endsWith('.json'))continue;
+      const sid=name.slice(0,-5);
+      if(!keepSources.has(sid)){await fs.unlink(path.join(sourcesDir,name));removedOrphanSources++;}
+    }
+    const clearedForgotten=this.state.forgotten.length;
+    const clearedJobs=this.state.jobs.length-pendingJobs.length;
+    const clearedEvents=Object.keys(this.state.events||{}).length;
+    const clearedUsage=this.state.usage.length;
+    this.state.jobs=pendingJobs;this.state.forgotten=[];this.state.events={};this.state.usage=[];this.state.connectors={};
+    await this.saveState();await this.scan();this.observed=null;await this.checkpoint();await this.summaries();
+    return{activeMemories:this.memories.filter(m=>m.status==='active').length,keptMemories:this.memories.length,removedExpired,removedCandidates,removedHistoryFiles,removedOrphanSources,keptSources:keepSources.size,clearedForgotten,clearedJobs,clearedEvents,clearedUsage,revision:this.state.revision};
+  });}
   async ingest(event,{paused=false}={}){return this.exclusive(async()=>{
     assert(['codex','dsh','antigravity','claude','mcp','manual','development'].includes(event.client),'客户端无效');assert(typeof event.text==='string'&&event.text.length<=50000,'消息无效');const eventKey=event.event_id||hash([event.client,event.session_id,event.turn_id,event.role,event.text]);
     if(this.state.events[eventKey])return{...this.state.events[eventKey],duplicate:true};if(paused)return{status:'paused'};
