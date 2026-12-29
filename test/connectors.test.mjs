@@ -43,8 +43,19 @@ test('Codex Hook and MCP use the live local service with durable events and scop
  const catPayload=JSON.parse(replies[2].result.content[0].text);
  assert.equal(catPayload.global[0].id,globalMem.id);
  assert.equal(catPayload.projects[0].items[0].title,'部署方式');
- assert.match(replies[3].result.content[0].text,/离线部署/);
- assert.match(replies[4].result.content[0].text,/离线部署/);
+ assert.equal('markdown' in catPayload,false,'memory_catalog 不应重复返回 markdown');
+ const getPayload=JSON.parse(replies[3].result.content[0].text);
+ assert.equal(getPayload.id,projMem.id);
+ assert.equal(getPayload.title,'部署方式');
+ assert.ok(getPayload.revision);
+ assert.match(getPayload.body,/离线部署/);
+ for(const extra of ['source_ids','quote','decision_reason','parent_revision']){
+  assert.equal(extra in getPayload,false,`memory_get 不应返回冗余字段 ${extra}`);
+ }
+ const searchPayload=JSON.parse(replies[4].result.content[0].text);
+ assert.ok(Number.isFinite(searchPayload.revision));
+ assert.match(searchPayload.text,/离线部署/);
+ assert.equal('usage' in searchPayload,false,'memory_search 不应返回内部 usage 统计');
  assert.ok(JSON.parse(replies[5].result.content[0].text).job_id);
  assert.ok(app.v.state.connectors.antigravity);
  assert.ok(app.v.state.connectors.antigravity.calls>=4,'应统计 MCP 调用次数');
@@ -78,6 +89,10 @@ test('installer preserves unrelated hooks, MCP servers, rules and DSH content an
  assert.deepEqual(geminiMcp.mcpServers.other_server,{command:'other',args:[]});
  assert.match(geminiMcp.mcpServers.memory_vault.args[0],/connectors[\\/]mcp\.mjs$/);
  assert.equal(geminiMcp.mcpServers.memory_vault.env.MEMORY_VAULT_CLIENT,'antigravity');
+ const geminiHooks=JSON.parse(await fs.readFile(path.join(home,'.gemini/config/hooks.json'),'utf8'));
+ assert.equal(geminiHooks['memory-vault'].enabled,true);
+ assert.match(geminiHooks['memory-vault'].PreInvocation[0].command,/antigravity-hook\.mjs/);
+ assert.match(geminiHooks['memory-vault'].SessionStart[0].command,/antigravity-hook\.mjs/);
  const geminiRule=await fs.readFile(path.join(home,'.gemini/GEMINI.md'),'utf8');
  assert.match(geminiRule,/永远保留这一句。/);
  assert.match(geminiRule,/memory-vault:catalog:start/);
@@ -151,4 +166,85 @@ test('invalid DSH configuration is reported before any client config is changed'
  assert.equal(await fs.readFile(desktop,'utf8'),'[]\n');assert.equal(await fs.readFile(web,'utf8'),'- config: [broken\n');assert.equal(await fs.access(path.join(home,'.codex/hooks.json')).then(()=>true,()=>false),false);
  await fs.writeFile(web,'setting: wrong-root\n');
  await assert.rejects(child('scripts/install-connectors.mjs','',{MEMORY_CONNECTOR_HOME:home,MEMORY_VAULT_RUNTIME:path.join(home,'runtime')}),/必须是 YAML 列表/);
+});
+
+test('Antigravity Hook captures turns on invocationNum 0, deduplicates, injects via injectSteps, and fails open',async t=>{
+ const work=await tempDir('mv-ag-hook-'),runtime=path.join(work,'runtime');let app;
+ t.after(async()=>{await app?.close();await fs.rm(work,{recursive:true,force:true});});
+ app=await createApplication({runtime,port:0,settingsOverride:{vault:path.join(work,'vault')}});
+ const project=await app.v.createFolder('项目记忆','反重力测试',{project:true});
+ await app.settings.save({bindings:[{directory:work,project_id:project.project_id}]});
+ await app.v.create({folder:'全局记忆',title:'称呼',body:'用户称呼为黑桃。',protected:true});
+ await app.v.create({folder:project.path,title:'构建命令',body:'该项目使用 npm test 验证。'});
+
+ const runHook=(payload,extraArgs=[],env={})=>new Promise((resolve,reject)=>{
+  const p=spawn(process.execPath,[path.join(appRoot,'connectors/antigravity-hook.mjs'),...extraArgs],{env:{...process.env,...env},stdio:['pipe','pipe','pipe'],windowsHide:true});
+  let out='',err='';p.stdout.on('data',c=>out+=c);p.stderr.on('data',c=>err+=c);p.on('error',reject);
+  const timer=setTimeout(()=>{p.kill();reject(new Error('适配器超时'));},15000);
+  p.on('exit',code=>{clearTimeout(timer);code===0?resolve({out,err}):reject(new Error(err||`exit ${code}`));});
+  p.stdin.end(typeof payload==='string'?payload:JSON.stringify(payload));
+ });
+
+ const base={hookEventName:'PreInvocation',conversationId:'conv-1',cwd:work,invocationNum:0,initialNumSteps:3,lastUserInput:'帮我看下构建命令'};
+ const first=JSON.parse((await runHook(base,['--runtime',runtime])).out.trim());
+ assert.deepEqual(Object.keys(first),['injectSteps']);
+ assert.match(first.injectSteps[0].systemMessage.systemMessage,/黑桃/);
+ assert.match(first.injectSteps[0].systemMessage.systemMessage,/npm test/);
+ assert.equal(app.v.state.connectors.antigravity.events,1);
+ assert.equal(app.v.state.jobs.length,1);
+ assert.equal(app.v.state.usage.at(-1).stage,'provided_to_connector');
+
+ const followUp=JSON.parse((await runHook({...base,invocationNum:1},['--runtime',runtime])).out.trim());
+ assert.deepEqual(followUp,{});
+ assert.equal(app.v.state.connectors.antigravity.events,1,'invocationNum > 0 不应重复采集');
+
+ await runHook(base,['--runtime',runtime]);
+ assert.equal(app.v.state.jobs.length,1,'同轮次重复调用应去重');
+
+ const startRes=JSON.parse((await runHook({hookEventName:'SessionStart',conversationId:'conv-2',cwd:work},['--runtime',runtime])).out.trim());
+ assert.deepEqual(Object.keys(startRes),['injectSteps']);
+ assert.match(startRes.injectSteps[0].systemMessage.systemMessage,/黑桃/);
+
+ const broken=JSON.parse((await runHook('{invalid-json',['--runtime',runtime])).out.trim());
+ assert.deepEqual(broken,{});
+});
+
+test('installer tolerates BOM, empty JSON, mcpServers null, YAML null/~, preserves unrelated Gemini hooks, and preflights invalid hooks',async t=>{
+ const home=await tempDir('mv-resilient-');t.after(()=>fs.rm(home,{recursive:true,force:true}));
+ const codexDir=path.join(home,'.codex'),geminiCfg=path.join(home,'.gemini/config'),dshWeb=path.join(home,'.dsh/profiles/web');
+ await fs.mkdir(codexDir,{recursive:true});
+ await fs.mkdir(geminiCfg,{recursive:true});
+ await fs.mkdir(dshWeb,{recursive:true});
+
+ await fs.writeFile(path.join(codexDir,'hooks.json'),'\uFEFF');
+ await fs.writeFile(path.join(geminiCfg,'mcp_config.json'),'\uFEFF{"mcpServers": null}\n');
+ await fs.writeFile(path.join(geminiCfg,'hooks.json'),'\uFEFF'+JSON.stringify({'other-hook':{enabled:true,PreInvocation:[{type:'command',command:'echo hi'}]}},null,2));
+ await fs.writeFile(path.join(dshWeb,'cordis.patch.yml'),'null\n');
+ await child('scripts/install-connectors.mjs','',{MEMORY_CONNECTOR_HOME:home,MEMORY_VAULT_RUNTIME:path.join(home,'runtime')});
+
+ const hooks1=JSON.parse(await fs.readFile(path.join(geminiCfg,'hooks.json'),'utf8'));
+ assert.deepEqual(hooks1['other-hook'].PreInvocation,[{type:'command',command:'echo hi'}]);
+ assert.equal(hooks1['memory-vault'].enabled,true);
+ const beforeSecond=await fs.readFile(path.join(geminiCfg,'hooks.json'),'utf8');
+ await child('scripts/install-connectors.mjs','',{MEMORY_CONNECTOR_HOME:home,MEMORY_VAULT_RUNTIME:path.join(home,'runtime')});
+ assert.equal(await fs.readFile(path.join(geminiCfg,'hooks.json'),'utf8'),beforeSecond,'hooks.json 应幂等');
+
+ await fs.writeFile(path.join(dshWeb,'cordis.patch.yml'),'~\n');
+ await fs.writeFile(path.join(geminiCfg,'mcp_config.json'),'   \n');
+ await fs.writeFile(path.join(geminiCfg,'hooks.json'),'');
+ await child('scripts/install-connectors.mjs','',{MEMORY_CONNECTOR_HOME:home,MEMORY_VAULT_RUNTIME:path.join(home,'runtime')});
+ assert.equal(JSON.parse(await fs.readFile(path.join(geminiCfg,'hooks.json'),'utf8'))['memory-vault'].enabled,true);
+
+ const preflightHome=await tempDir('mv-preflight-');t.after(()=>fs.rm(preflightHome,{recursive:true,force:true}));
+ await fs.mkdir(path.join(preflightHome,'.codex'),{recursive:true});
+ await fs.mkdir(path.join(preflightHome,'.gemini/config'),{recursive:true});
+ await fs.writeFile(path.join(preflightHome,'.codex/hooks.json'),'{bad json');
+ await fs.writeFile(path.join(preflightHome,'.gemini/config/mcp_config.json'),'{}');
+ await assert.rejects(child('scripts/install-connectors.mjs','',{MEMORY_CONNECTOR_HOME:preflightHome,MEMORY_VAULT_RUNTIME:path.join(preflightHome,'runtime')}),/Codex Hooks 配置解析失败/);
+ assert.equal(await fs.readFile(path.join(preflightHome,'.gemini/config/mcp_config.json'),'utf8'),'{}','预检失败不应修改其他配置');
+
+ await fs.writeFile(path.join(preflightHome,'.codex/hooks.json'),'{}');
+ await fs.writeFile(path.join(preflightHome,'.gemini/config/hooks.json'),'[1,2,3]');
+ await assert.rejects(child('scripts/install-connectors.mjs','',{MEMORY_CONNECTOR_HOME:preflightHome,MEMORY_VAULT_RUNTIME:path.join(preflightHome,'runtime')}),/Antigravity Hooks 配置解析失败/);
+ assert.equal(await fs.readFile(path.join(preflightHome,'.codex/hooks.json'),'utf8'),'{}','Antigravity Hooks 预检失败不应修改 Codex 配置');
 });

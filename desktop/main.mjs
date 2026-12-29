@@ -29,9 +29,10 @@ async function installConnectors(){
   const info=await fs.readFile(path.join(runtime,'connectors.json'),'utf8').then(text=>JSON.parse(text)).catch(()=>null);
   const profiles=info?.dsh??null;
   const dshDetail=!profiles?'无法读取 DSH 配置结果。':profiles.length?'DSH 请重启客户端。':'未找到 DSH 配置，请先安装并启动 DSH，再重新配置。';
+  const agDetail=info?.antigravity?'\nAntigravity MCP 与自动采集 Hooks 已配置，请重开新对话生效。':'';
   const syncedCount=info?.catalog_sync?.targets?.length||0;
   const catalogDetail=syncedCount?`\n已同步记忆目录到 ${syncedCount} 个客户端规则文件（记忆变动时自动更新）。`:'';
-  await dialog.showMessageBox({type:'info',message:'接入配置结果',detail:'请在 Codex 审阅并信任 Hooks，再重开会话。\n'+dshDetail+catalogDetail});
+  await dialog.showMessageBox({type:'info',message:'接入配置结果',detail:'请在 Codex 审阅并信任 Hooks，再重开会话。\n'+dshDetail+agDetail+catalogDetail});
  });
 }
 function createTray(){

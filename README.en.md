@@ -3,7 +3,7 @@
 [简体中文](README.md) | English
 
 <p align="left">
-  <a href="https://github.com/BlackenKPeach/MemoryVault/releases"><img src="https://img.shields.io/badge/version-v0.2.0-5c5470?style=flat-square" alt="Version v0.2.0"></a>
+  <a href="https://github.com/BlackenKPeach/MemoryVault/releases"><img src="https://img.shields.io/badge/version-v0.2.1-5c5470?style=flat-square" alt="Version v0.2.1"></a>
   <a href="https://github.com/BlackenKPeach/MemoryVault/actions/workflows/test.yml"><img src="https://github.com/BlackenKPeach/MemoryVault/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4f7a5a?style=flat-square" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20x64-3a6ea5?style=flat-square" alt="Windows x64">
@@ -46,10 +46,14 @@ flowchart LR
 
 ## Key Features
 
-- **Persistent Catalog + On-Demand Body (0.1.8+)**
-  - Whenever memories are created, updated, forgotten, or reindexed, MemoryVault rebuilds a compact catalog (short summary for protected global core items, ID + title for the rest, gracefully downgraded/truncated within budget).
+- **Persistent Catalog + On-Demand Body (0.1.8+ / enhanced in 0.2.1)**
+  - Whenever memories are created, updated, forgotten, or reindexed, MemoryVault rebuilds a compact catalog (summaries for all global items within budget, degrading to protected-only, titles-only, then truncated; allows proactive `memory_remember` submission for background AI review).
   - Auto-syncs only the managed block (`<!-- memory-vault:catalog:start/end -->`) in client rule files (`GEMINI.md`, `AGENTS.md`, `CLAUDE.md`) without touching your own rules.
   - Exposes the live catalog via MCP `initialize.instructions` and the `memory_catalog` tool so clients save tokens while never losing awareness of your vault.
+- **Antigravity Auto-Capture Hooks & Config Resilience (0.2.1)**
+  - Adds `connectors/antigravity-hook.mjs` and configures `~/.gemini/config/hooks.json` (`PreInvocation` at `invocationNum === 0` and `SessionStart`) for automatic conversation capture and context injection.
+  - Preflight-validates all JSON/YAML client configs before writing, strips UTF-8 BOMs, and tolerates empty files, `mcpServers: null`, and YAML `null`.
+  - Returns lean MCP payloads for `memory_get` / `memory_search` / `memory_catalog` (omitting `source_ids`, stale `quote`, `decision_reason`, `usage`, and duplicate `markdown` to save context while keeping disk audit trails and desktop UI views intact).
 - **Practical Utilities (0.2.0)**
   - **One-click Universal MCP Config**: Copy ready-to-use JSON for Cursor, Windsurf, Cline, Cherry Studio, Claude Desktop, and any MCP client.
   - **Catalog Preview**: Inspect the exact markdown catalog and character count synced to AI clients.
@@ -106,7 +110,7 @@ For any other MCP client (Cursor, Windsurf, Cline, Cherry Studio, Claude Desktop
 
 | Client | Integration | Activation |
 | :--- | :--- | :--- |
-| **Antigravity / Gemini** | `~/.gemini/config/mcp_config.json` + `~/.gemini/GEMINI.md` | Start a new chat |
+| **Antigravity / Gemini** | `~/.gemini/config/mcp_config.json` + `~/.gemini/config/hooks.json` + `~/.gemini/GEMINI.md` | Start a new chat |
 | **Codex** | Hooks + `config.toml` MCP + `~/.codex/AGENTS.md` | Trust Hooks in Codex & restart session |
 | **Claude Code** | `~/.claude/CLAUDE.md` catalog sync (if present) | Pair with MCP config |
 | **DeepSeek Harness (DSH)** | `cordis.patch.yml` local plugin | Restart DSH client |

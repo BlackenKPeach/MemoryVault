@@ -27,12 +27,37 @@ test('buildCatalog filters inactive entries, groups scopes, and degrades cleanly
   assert.equal(cat.projects[0].name, '甲项目');
   assert.deepEqual(cat.projects[0].items.map(m => m.id), ['mem_6']);
   assert.match(cat.markdown, /称呼为小墨；偏好简单解释/);
+  assert.match(cat.markdown, /`mem_2` 设计风格：偏好简洁白底界面/);
   assert.match(cat.markdown, /`mem_6` 部署方式/);
+  assert.match(cat.markdown, /可主动调用 `memory_remember`/);
+  assert.doesNotMatch(cat.markdown, /未经用户确认不擅自调用/);
   assert.doesNotMatch(cat.markdown, /待定|已过期|已遗忘/);
 
   const noProj = buildCatalog(memories, folders, 12, {includeProjects: false});
   assert.equal(noProj.projects.length, 0);
   assert.doesNotMatch(noProj.markdown, /甲项目/);
+
+  const mixed = [
+    {id: 'mem_p', title: '核心项', path: '全局记忆/核心项.md', parent: '全局记忆', scope: 'global', status: 'active', protected: true, body: '重要保护摘要内容'},
+    ...Array.from({length: 12}, (_, i) => ({
+      id: `mem_u_${i}`,
+      title: `普通项${i}`,
+      path: `全局记忆/普通项${i}.md`,
+      parent: '全局记忆',
+      scope: 'global',
+      status: 'active',
+      protected: false,
+      body: '普通摘要填充文本'.repeat(8),
+    })),
+  ];
+  const allMode = buildCatalog(mixed, folders, 2, {maxChars: 4000});
+  assert.match(allMode.markdown, /重要保护摘要内容/);
+  assert.match(allMode.markdown, /普通摘要填充文本/);
+
+  const protectedOnly = buildCatalog(mixed, folders, 2, {maxChars: 900});
+  assert.ok(protectedOnly.markdown.length <= 900);
+  assert.match(protectedOnly.markdown, /重要保护摘要内容/);
+  assert.doesNotMatch(protectedOnly.markdown, /普通摘要填充文本/);
 
   const many = Array.from({length: 40}, (_, i) => ({
     id: `mem_big_${i}`,
@@ -44,8 +69,8 @@ test('buildCatalog filters inactive entries, groups scopes, and degrades cleanly
     protected: true,
     body: '非常长的摘要说明'.repeat(12),
   }));
-  const degraded = buildCatalog(many, folders, 2, {maxChars: 1100});
-  assert.ok(degraded.markdown.length <= 1100);
+  const degraded = buildCatalog(many, folders, 2, {maxChars: 1300});
+  assert.ok(degraded.markdown.length <= 1300);
   assert.doesNotMatch(degraded.markdown, /非常长的摘要说明/);
   assert.match(degraded.markdown, /`mem_big_0` 条目0/);
 

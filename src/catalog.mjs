@@ -24,14 +24,14 @@ export function summarizeBody(body, maxLen = 72) {
   return text.length > maxLen ? text.slice(0, maxLen).trimEnd() + '…' : text;
 }
 
-function renderCatalogMarkdown({revision, global, projects, withSummaries}) {
+function renderCatalogMarkdown({revision, global, projects, summaryMode = 'all'}) {
   const lines = [
     '## MemoryVault 记忆目录（自动同步）',
-    `> 以下为记忆库目录摘要（版本 r${revision}），平时不加载全文；对话涉及相关主题时，请调用 \`memory_get(id)\` 读取完整正文，或 \`memory_search(query)\` 检索。当前用户指令优先；未经用户确认不擅自调用 \`memory_remember\` 写入。`,
+    `> 以下为记忆库目录摘要（版本 r${revision}）；对话涉及相关主题时，请调用 \`memory_get(id)\` 读取完整正文，或 \`memory_search(query)\` 检索。当用户表达长期偏好、个人信息、项目约定或关键决定时，可主动调用 \`memory_remember\` 提交后台 AI 整理与复核（不确定项会进入待确认，不直接覆盖正式记忆）。当前用户指令优先。`,
   ];
   if (!global.length && !projects.length) {
     lines.push('');
-    lines.push('当前记忆库暂无已确认记忆；涉及历史背景时可先用 `memory_search` 检索，或在用户确认后用 `memory_remember` 保存。');
+    lines.push('当前记忆库暂无已确认记忆；涉及历史背景时可先用 `memory_search` 检索，遇到有长期价值的偏好、决定或项目信息时可调用 `memory_remember` 提交后台整理。');
     return lines.join('\n');
   }
   if (global.length) {
@@ -47,8 +47,10 @@ function renderCatalogMarkdown({revision, global, projects, withSummaries}) {
       const label = folder === '全局记忆' ? '全局记忆' : folder.replace(/^全局记忆\//, '');
       lines.push(`#### ${label}`);
       for (const m of items) {
-        if (m.protected && withSummaries && m.summary) {
+        if (m.protected && summaryMode !== 'none' && m.summary) {
           lines.push(`- \`${m.id}\` **${m.title}**：${m.summary}`);
+        } else if (summaryMode === 'all' && m.summary) {
+          lines.push(`- \`${m.id}\` ${m.title}：${m.summary}`);
         } else {
           lines.push(`- \`${m.id}\` ${m.title}`);
         }
@@ -68,7 +70,7 @@ function renderCatalogMarkdown({revision, global, projects, withSummaries}) {
   return lines.join('\n');
 }
 
-export function buildCatalog(memories, folders, revision = 0, {project_id = null, includeProjects = false, maxChars = 2400} = {}) {
+export function buildCatalog(memories, folders, revision = 0, {project_id = null, includeProjects = false, maxChars = 3200} = {}) {
   const active = (Array.isArray(memories) ? memories : []).filter(m => m && m.status === 'active');
   const folderList = Array.isArray(folders) ? folders : [];
 
@@ -113,9 +115,12 @@ export function buildCatalog(memories, folders, revision = 0, {project_id = null
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const total = global.length + projects.reduce((sum, p) => sum + p.items.length, 0);
-  let markdown = renderCatalogMarkdown({revision, global, projects, withSummaries: true});
+  let markdown = renderCatalogMarkdown({revision, global, projects, summaryMode: 'all'});
   if (markdown.length > maxChars) {
-    markdown = renderCatalogMarkdown({revision, global, projects, withSummaries: false});
+    markdown = renderCatalogMarkdown({revision, global, projects, summaryMode: 'protected'});
+  }
+  if (markdown.length > maxChars) {
+    markdown = renderCatalogMarkdown({revision, global, projects, summaryMode: 'none'});
   }
   if (markdown.length > maxChars) {
     const suffix = `\n- …（共 ${total} 条，更多请用 \`memory_search\` 检索）`;

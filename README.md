@@ -3,7 +3,7 @@
 简体中文 | [English](README.en.md)
 
 <p align="left">
-  <a href="https://github.com/BlackenKPeach/MemoryVault/releases"><img src="https://img.shields.io/badge/version-v0.2.0-5c5470?style=flat-square" alt="Version v0.2.0"></a>
+  <a href="https://github.com/BlackenKPeach/MemoryVault/releases"><img src="https://img.shields.io/badge/version-v0.2.1-5c5470?style=flat-square" alt="Version v0.2.1"></a>
   <a href="https://github.com/BlackenKPeach/MemoryVault/actions/workflows/test.yml"><img src="https://github.com/BlackenKPeach/MemoryVault/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4f7a5a?style=flat-square" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20x64-3a6ea5?style=flat-square" alt="Windows x64">
@@ -46,10 +46,14 @@ flowchart LR
 
 ## 核心亮点
 
-- **目录常驻 + 正文按需（0.1.8+）**
-  - 每次记忆新增、修改、遗忘或重建索引时，后台自动生成轻量目录清单（受保护的核心全局记忆带一句简短摘要，其余只列 ID 与标题，超出长度预算自动降级截断）。
+- **目录常驻 + 正文按需（0.1.8+ / 0.2.1 增强）**
+  - 每次记忆新增、修改、遗忘或重建索引时，后台自动生成轻量目录清单（预算内为全部全局记忆附带简短摘要，超出预算依次降级为仅重要保护记忆带摘要、仅列 ID 与标题、截断；提示语允许主动调用 `memory_remember` 提交后台 AI 整理与复核）。
   - 自动同步到各客户端规则文件（Antigravity `GEMINI.md`、Codex `AGENTS.md`、Claude `CLAUDE.md`），只更新 `<!-- memory-vault:catalog:start/end -->` 标记块内的内容，**不覆盖你自己的规则**。
   - 同时通过 MCP 握手（`initialize.instructions`）和 `memory_catalog` 工具下发目录；平时不硬塞大段正文省 Token，聊到相关主题再按需用 `memory_get(id)` / `memory_search(query)` 拉取完整内容。
+- **Antigravity 自动采集 Hooks & 配置容错（0.2.1）**
+  - 新增 `connectors/antigravity-hook.mjs` 并自动写入 `~/.gemini/config/hooks.json`，在 `PreInvocation`（每轮首调）与 `SessionStart` 自动采集用户输入并注入相关记忆上下文。
+  - 一键配置新增全量 JSON/YAML 前置预检，自动剥离 UTF-8 BOM 并兼容空配置文件、`mcpServers: null` 与 YAML `null`。
+  - 精简 MCP `memory_get` / `memory_search` / `memory_catalog` 返回载荷（省略 `source_ids`、旧 `quote`、`decision_reason`、`usage` 与重复 `markdown`，磁盘审计与桌面端视图保持完整）。
 - **开箱即用的效率工具（0.2.0）**
   - **一键复制通用 MCP 配置**：设置页直接生成标准 JSON 配置，10 秒接入 Cursor、Windsurf、Cline、Cherry Studio、Claude Desktop 等任意 MCP 工具。
   - **预览同步给 AI 的目录**：直观查看当前目录全文、版本与字符数，方便调整哪些全局记忆勾选“重要记忆保护”。
@@ -108,7 +112,7 @@ npm run connectors
 
 | 客户端 | 接入方式 | 生效说明 |
 | :--- | :--- | :--- |
-| **Antigravity / Gemini** | `~/.gemini/config/mcp_config.json` + `~/.gemini/GEMINI.md` 目录同步 | 重开新对话生效 |
+| **Antigravity / Gemini** | `~/.gemini/config/mcp_config.json` + `~/.gemini/config/hooks.json` + `~/.gemini/GEMINI.md` 目录同步 | 重开新对话生效 |
 | **Codex** | Hooks + `config.toml` MCP + `~/.codex/AGENTS.md` 目录同步 | 在 Codex 中审阅信任 Hooks 并重开会话 |
 | **Claude Code** | `~/.claude/CLAUDE.md` 目录同步（若目录存在） | 配合 MCP 接入使用 |
 | **DeepSeek Harness (DSH)** | `cordis.patch.yml` 本地插件 | 重启对应 DSH 客户端生效 |

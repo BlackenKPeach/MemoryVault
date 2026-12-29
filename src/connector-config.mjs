@@ -16,7 +16,7 @@ export function configureDsh(text,pluginPath,file){
    doc=head;
   }else throw new Error('DSH 配置解析失败，未修改：'+file+'（第 '+(doc.errors[0].linePos?.[0]?.line||'?')+' 行）');
  }
- if(doc.contents===null)doc.contents=doc.createNode([]);
+ if(doc.contents===null||(YAML.isScalar(doc.contents)&&doc.contents.value===null))doc.contents=doc.createNode([]);
  if(!YAML.isSeq(doc.contents))throw new Error('DSH 配置必须是 YAML 列表，未修改：'+file);
  let found=false,changed=false;
  for(const row of doc.contents.items){

@@ -22,7 +22,7 @@ export class Processor{
    for(let round=0;round<8;round++){
     const text=await requestModel(this.settings.config('processing'),'processing',messages);
     const result=JSON.parse(text.trim().replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,''));
-    if(result.read){assert(Array.isArray(result.read)&&result.read.length>0&&result.read.length<=20,'AI 读取请求无效');const records=result.read.map(memoryId=>{const m=view.memories.find(m=>m.id===memoryId);assert(m,'AI 请求读取不存在或越界的记忆');readIds.add(m.id);return m;});messages.push({role:'assistant',content:text},{role:'user',content:JSON.stringify({records})});continue;}
+    if(result.read){assert(Array.isArray(result.read)&&result.read.length>0&&result.read.length<=20,'AI 读取请求无效');const records=result.read.map(memoryId=>{const m=view.memories.find(m=>m.id===memoryId);assert(m,'AI 请求读取不存在或越界的记忆');readIds.add(m.id);return {id:m.id,revision:m.revision,title:m.title,path:m.path,scope:m.scope,project_id:m.project_id,updated_at:m.updated_at,protected:m.protected,quote:m.quote,conditions:m.conditions,body:m.body};});messages.push({role:'assistant',content:text},{role:'user',content:JSON.stringify({records})});continue;}
     if(!reviewing&&Array.isArray(result.actions)&&result.actions.length){
      messages.push({role:'assistant',content:text},{role:'user',content:reviewInstruction});reviewing=true;continue;
     }

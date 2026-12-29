@@ -35,7 +35,16 @@ export async function atomic(file, data) {
   try { await fs.rename(temp, file); } catch (e) { await fs.rm(temp, {force:true}); throw e; }
 }
 export const writeJson = (file, data) => atomic(file, JSON.stringify(data, null, 2) + '\n');
-export async function readJson(file, fallback) { try { return JSON.parse(await fs.readFile(file, 'utf8')); } catch(e) { if(e.code === 'ENOENT' && fallback !== undefined) return clone(fallback); throw e; } }
+export async function readJson(file, fallback) {
+  try {
+    const raw = (await fs.readFile(file, 'utf8')).replace(/^\uFEFF/, '');
+    if (!raw.trim() && fallback !== undefined) return clone(fallback);
+    return JSON.parse(raw);
+  } catch (e) {
+    if (e.code === 'ENOENT' && fallback !== undefined) return clone(fallback);
+    throw e;
+  }
+}
 export async function append(file, value) { await fs.mkdir(path.dirname(file),{recursive:true}); const h = await fs.open(file,'a');try{await h.writeFile(JSON.stringify(value)+'\n');await h.sync();}finally{await h.close();} }
 export async function lines(file) { if(!await exists(file))return []; const text=await fs.readFile(file,'utf8');return text.split('\n').filter(Boolean).map((line,index)=>{try{return JSON.parse(line);}catch{throw new Error(`记录损坏：${path.basename(file)} 第 ${index+1} 行`);}}); }
 export function parseMemory(text) { const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/); assert(match, 'Markdown 缺少元数据');const meta = YAML.parse(match[1],{maxAliasCount:0});assert(meta && typeof meta === 'object' && meta.schema_version === 1,'记忆元数据无效');for(const key of ['id','revision'])assert(typeof meta[key]==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(meta[key]),'记忆身份无效');assert(typeof meta.title==='string'&&meta.title.trim()&&meta.title.length<=90,'记忆标题无效');assert(['global','project',null].includes(meta.scope),'记忆范围无效');assert(meta.scope!=='project'||typeof meta.project_id==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(meta.project_id),'项目身份无效');assert(['active','candidate','superseded','expired','forgotten'].includes(meta.status),'记忆状态无效');assert(!meta.source_ids||Array.isArray(meta.source_ids)&&meta.source_ids.every(x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x)),'来源身份无效');return {...meta,body:match[2].trim()}; }
